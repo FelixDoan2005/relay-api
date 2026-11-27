@@ -3,7 +3,7 @@
 check:
 	ruff check --fix .
 	ruff format .
-	pytest
+	python -m pytest
 
 run:
 	uvicorn app.main:app --reload
