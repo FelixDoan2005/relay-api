@@ -84,3 +84,18 @@ def test_list_jobs_offset_skips_the_first_jobs(tmp_path) -> None:
     jobs = list_jobs(limit=2, offset=3, path=db_path)
 
     assert [job["id"] for job in jobs] == ids[3:5]
+
+
+def test_list_jobs_filter_by_status(tmp_path) -> None:
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    insert_job({"test": 1}, db_path)
+    completed_id = insert_job({"test": 2}, db_path)
+
+    con = sqlite3.connect(db_path)
+    con.execute("UPDATE jobs SET status = 'completed' WHERE id =?", (completed_id,))
+    con.commit()
+    con.close()
+
+    jobs = list_jobs(status="completed", path=db_path)
+    assert [job["id"] for job in jobs] == [completed_id]

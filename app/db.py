@@ -40,14 +40,22 @@ def get_job(job_id: str, path: str | Path = "relay.db") -> dict[str, Any] | None
         return None
     return {"id": row[0], "status": row[1], "payload": json.loads(row[2])}
 
-def list_jobs(limit: int = 20, offset: int = 0, path: str | Path = "relay.db") -> list[dict[str, Any]]:
+
+def list_jobs(
+    limit: int = 20,
+    offset: int = 0,
+    status: str | None = None,
+    path: str | Path = "relay.db",
+) -> list[dict[str, Any]]:
     con = get_connection(path)
-    rows = con.execute(
-        "SELECT id, status, payload FROM jobs ORDER BY rowid LIMIT ? OFFSET ?",
-        (limit, offset),
-    ).fetchall()
+    sql = "SELECT id, status, payload FROM jobs"
+    if status is None:
+        sql += " ORDER BY rowid LIMIT ? OFFSET ?"
+        rows = con.execute(sql, [limit, offset]).fetchall()
+    else:
+        sql += " WHERE status = ? ORDER BY rowid LIMIT ? OFFSET ?"
+        rows = con.execute(sql, [status, limit, offset]).fetchall()
     con.close()
     return [
-        {"id": row[0], "status": row[1], "payload": json.loads(row[2])}
-        for row in rows
+        {"id": row[0], "status": row[1], "payload": json.loads(row[2])} for row in rows
     ]
