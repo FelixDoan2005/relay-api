@@ -59,3 +59,24 @@ def list_jobs(
     return [
         {"id": row[0], "status": row[1], "payload": json.loads(row[2])} for row in rows
     ]
+
+
+def update_job_status(job_id: str, status: str, path: str | Path = "relay.db") -> None:
+    con = get_connection(path)
+    con.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+    con.commit()
+    con.close()
+
+
+def grab_next_job(path: str | Path = "relay.db") -> dict[str, Any] | None:
+    con = get_connection(path)
+    row = con.execute(
+        "UPDATE jobs SET status = 'running' WHERE id = "
+        "(SELECT id FROM jobs WHERE status = 'queued' ORDER BY rowid LIMIT 1) "
+        "RETURNING id, status, payload"
+    ).fetchone()
+    con.commit()
+    con.close()
+    if row is None:
+        return None
+    return {"id": row[0], "status": row[1], "payload": json.loads(row[2])}

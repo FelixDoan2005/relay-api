@@ -1,7 +1,14 @@
 import json
 import sqlite3
 
-from app.db import get_job, init_db, insert_job, list_jobs
+from app.db import (
+    get_job,
+    grab_next_job,
+    init_db,
+    insert_job,
+    list_jobs,
+    update_job_status,
+)
 
 
 def test_init_db_creates_jobs_table(tmp_path) -> None:
@@ -99,3 +106,30 @@ def test_list_jobs_filter_by_status(tmp_path) -> None:
 
     jobs = list_jobs(status="completed", path=db_path)
     assert [job["id"] for job in jobs] == [completed_id]
+
+
+def test_update_job_status_changes_status(tmp_path) -> None:
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    job_id = insert_job({"test": 1}, db_path)
+    update_job_status(job_id, "running", db_path)
+    job_running = get_job(job_id, db_path)
+    assert job_running["status"] == "running"
+
+
+def test_grab_next_job_returns_oldest_job_as_running(tmp_path) -> None:
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    first_id = insert_job({"test": 1}, db_path)
+    insert_job({"test": 2}, db_path)
+
+    job = grab_next_job(db_path)
+
+    assert job["id"] == first_id
+    assert job["status"] == "running"
+
+
+def test_grab_next_job_returns_none_when_nothing_queued(tmp_path) -> None:
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    assert grab_next_job(db_path) is None
