@@ -1,9 +1,9 @@
 .PHONY: check run
 
 check:
-	ruff check --fix .
-	ruff format .
+	python -m ruff check --fix .
+	python -m ruff format .
 	python -m pytest
 
 run:
-	uvicorn app.main:app --reload
+	python -m uvicorn app.main:app --reload
