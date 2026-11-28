@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import time
 
 from app.db import (
     get_job,
@@ -7,6 +8,7 @@ from app.db import (
     init_db,
     insert_job,
     list_jobs,
+    retry_job,
     update_job_status,
 )
 
@@ -133,3 +135,22 @@ def test_grab_next_job_returns_none_when_nothing_queued(tmp_path) -> None:
     db_path = tmp_path / "test.db"
     init_db(db_path)
     assert grab_next_job(db_path) is None
+
+
+def test_grab_next_job_skips_job_waiting_to_retry(tmp_path) -> None:
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    job_id = insert_job({"test": 1}, db_path)
+    retry_job(job_id, time.time() + 60, db_path)
+
+    assert grab_next_job(db_path) is None
+
+
+def test_grab_next_job_counts_attempts(tmp_path) -> None:
+    db_path = tmp_path / "test.db"
+    init_db(db_path)
+    job_id = insert_job({"test": 1}, db_path)
+
+    assert grab_next_job(db_path)["attempts"] == 1
+    retry_job(job_id, time.time(), db_path)
+    assert grab_next_job(db_path)["attempts"] == 2
