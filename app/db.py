@@ -38,12 +38,17 @@ def insert_job(payload: dict[str, Any], path: str | Path = "relay.db") -> str:
 def get_job(job_id: str, path: str | Path = "relay.db") -> dict[str, Any] | None:
     con = get_connection(path)
     row = con.execute(
-        "SELECT id, status, payload FROM jobs WHERE id = ?", (job_id,)
+        "SELECT id, status, payload, attempts FROM jobs WHERE id = ?", (job_id,)
     ).fetchone()
     con.close()
     if row is None:
         return None
-    return {"id": row[0], "status": row[1], "payload": json.loads(row[2])}
+    return {
+        "id": row[0],
+        "status": row[1],
+        "payload": json.loads(row[2]),
+        "attempts": row[3],
+    }
 
 
 def list_jobs(
@@ -53,7 +58,7 @@ def list_jobs(
     path: str | Path = "relay.db",
 ) -> list[dict[str, Any]]:
     con = get_connection(path)
-    sql = "SELECT id, status, payload FROM jobs"
+    sql = "SELECT id, status, payload, attempts FROM jobs"
     if status is None:
         sql += " ORDER BY rowid LIMIT ? OFFSET ?"
         rows = con.execute(sql, [limit, offset]).fetchall()
@@ -62,7 +67,13 @@ def list_jobs(
         rows = con.execute(sql, [status, limit, offset]).fetchall()
     con.close()
     return [
-        {"id": row[0], "status": row[1], "payload": json.loads(row[2])} for row in rows
+        {
+            "id": row[0],
+            "status": row[1],
+            "payload": json.loads(row[2]),
+            "attempts": row[3],
+        }
+        for row in rows
     ]
 
 

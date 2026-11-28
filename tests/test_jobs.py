@@ -22,6 +22,7 @@ def test_create_and_get_job(client) -> None:
     job = response.json()
     assert job["status"] == "queued"
     assert job["payload"] == payload
+    assert job["attempts"] == 0
     assert response.headers["Location"] == f"/v1/jobs/{job['id']}"
 
     response = client.get(f"/v1/jobs/{job['id']}")

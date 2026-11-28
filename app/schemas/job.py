@@ -11,3 +11,4 @@ class JobResponse(BaseModel):
     id: str
     status: str
     payload: dict[str, Any]
+    attempts: int
