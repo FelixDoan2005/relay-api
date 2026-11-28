@@ -42,3 +42,51 @@ def test_create_job_without_payload_returns_422(client) -> None:
 def test_create_job_with_wrong_payload_type_returns_422(client) -> None:
     response = client.post("/v1/jobs", json={"payload": "wrong format"})
     assert response.status_code == 422
+
+
+def test_list_jobs_with_empty_list_returns_200(client) -> None:
+    response = client.get("/v1/jobs")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_jobs_returns_all_jobs(client) -> None:
+    job_1 = client.post("/v1/jobs", json={"payload": {"test": 1}}).json()
+    job_2 = client.post("/v1/jobs", json={"payload": {"test": 2}}).json()
+    response = client.get("/v1/jobs")
+    assert response.status_code == 200
+    assert response.json() == [job_1, job_2]
+
+
+def test_list_jobs_paging_skip_first_return_second(client) -> None:
+    client.post("/v1/jobs", json={"payload": {"test": 1}}).json()
+    job_2 = client.post("/v1/jobs", json={"payload": {"test": 2}}).json()
+    client.post("/v1/jobs", json={"payload": {"test": 3}}).json()
+    response = client.get("/v1/jobs?limit=1&offset=1")  # skips 1 and returns limit of 1
+    assert response.status_code == 200
+    assert response.json() == [job_2]
+
+
+def test_list_jobs_paging_skip_first_return_all(client) -> None:
+    client.post("/v1/jobs", json={"payload": {"test": 1}}).json()
+    job_2 = client.post("/v1/jobs", json={"payload": {"test": 2}}).json()
+    job_3 = client.post("/v1/jobs", json={"payload": {"test": 3}}).json()
+    response = client.get("/v1/jobs?offset=1")  # skips 1 and returns all jobs
+    assert response.status_code == 200
+    assert response.json() == [job_2, job_3]
+
+
+def test_list_jobs_filters_by_status(client) -> None:
+    job = client.post("/v1/jobs", json={"payload": {"test": 1}}).json()
+    response = client.get("/v1/jobs?status=queued")
+    assert response.status_code == 200
+    assert response.json() == [job]
+
+    response = client.get("/v1/jobs?status=completed")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_jobs_invalid_limit_returns_422(client) -> None:
+    response = client.get("/v1/jobs?limit=101")
+    assert response.status_code == 422

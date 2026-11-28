@@ -1,6 +1,6 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
-from app.db import get_job, insert_job
+from app.db import get_job, insert_job, list_jobs
 from app.schemas.job import JobCreate, JobResponse
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -19,3 +19,12 @@ def read_job(job_id: str):
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
+
+
+@router.get("", response_model=list[JobResponse])
+def read_jobs(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    status: str | None = None,
+):
+    return list_jobs(limit, offset, status)
