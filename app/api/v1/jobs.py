@@ -1,9 +1,12 @@
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
+from app.api.deps import require_api_key
 from app.db import get_job, insert_job, list_jobs
 from app.schemas.job import JobCreate, JobResponse
 
-router = APIRouter(prefix="/jobs", tags=["jobs"])
+router = APIRouter(
+    prefix="/jobs", tags=["jobs"], dependencies=[Depends(require_api_key)]
+)
 
 
 @router.post("", response_model=JobResponse, status_code=201)
