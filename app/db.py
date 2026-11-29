@@ -1,33 +1,38 @@
 import json
-import sqlite3
+import os
 import time
 import uuid
-from pathlib import Path
 from typing import Any
 
+import psycopg
+from dotenv import load_dotenv
 
-def get_connection(path: str | Path = "relay.db") -> sqlite3.Connection:
-    return sqlite3.connect(path)
+load_dotenv()
 
 
-def init_db(path: str | Path = "relay.db") -> None:
-    con = get_connection(path)
+def get_connection(url: str | None = None) -> psycopg.Connection:
+    return psycopg.connect(url or os.environ["DATABASE_URL"])
+
+
+def init_db(url: str | None = None) -> None:
+    con = get_connection(url)
     cur = con.cursor()
     cur.execute(
         "CREATE TABLE IF NOT EXISTS jobs("
+        "seq BIGSERIAL,"  # gives every job an automatic increasing number - replaces rowid
         "id TEXT PRIMARY KEY, status TEXT, payload TEXT, "
         "attempts INTEGER NOT NULL DEFAULT 0, "
-        "run_after REAL NOT NULL DEFAULT 0)"
+        "run_after DOUBLE PRECISION NOT NULL DEFAULT 0)"  # double precision more accurate than real
     )
     con.commit()
     con.close()
 
 
-def insert_job(payload: dict[str, Any], path: str | Path = "relay.db") -> str:
+def insert_job(payload: dict[str, Any], url: str | None = None) -> str:
     job_id = str(uuid.uuid4())
-    con = get_connection(path)
+    con = get_connection(url)
     con.execute(
-        "INSERT INTO jobs (id, status, payload) VALUES (?, ?, ?)",
+        "INSERT INTO jobs (id, status, payload) VALUES (%s, %s, %s)",
         (job_id, "queued", json.dumps(payload)),
     )
     con.commit()
@@ -35,10 +40,10 @@ def insert_job(payload: dict[str, Any], path: str | Path = "relay.db") -> str:
     return job_id
 
 
-def get_job(job_id: str, path: str | Path = "relay.db") -> dict[str, Any] | None:
-    con = get_connection(path)
+def get_job(job_id: str, url: str | None = None) -> dict[str, Any] | None:
+    con = get_connection(url)
     row = con.execute(
-        "SELECT id, status, payload, attempts FROM jobs WHERE id = ?", (job_id,)
+        "SELECT id, status, payload, attempts FROM jobs WHERE id = %s", (job_id,)
     ).fetchone()
     con.close()
     if row is None:
@@ -55,15 +60,15 @@ def list_jobs(
     limit: int = 20,
     offset: int = 0,
     status: str | None = None,
-    path: str | Path = "relay.db",
+    url: str | None = None,
 ) -> list[dict[str, Any]]:
-    con = get_connection(path)
+    con = get_connection(url)
     sql = "SELECT id, status, payload, attempts FROM jobs"
     if status is None:
-        sql += " ORDER BY rowid LIMIT ? OFFSET ?"
+        sql += " ORDER BY seq LIMIT %s OFFSET %s"
         rows = con.execute(sql, [limit, offset]).fetchall()
     else:
-        sql += " WHERE status = ? ORDER BY rowid LIMIT ? OFFSET ?"
+        sql += " WHERE status = %s ORDER BY seq LIMIT %s OFFSET %s"
         rows = con.execute(sql, [status, limit, offset]).fetchall()
     con.close()
     return [
@@ -77,18 +82,18 @@ def list_jobs(
     ]
 
 
-def update_job_status(job_id: str, status: str, path: str | Path = "relay.db") -> None:
-    con = get_connection(path)
-    con.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+def update_job_status(job_id: str, status: str, url: str | None = None) -> None:
+    con = get_connection(url)
+    con.execute("UPDATE jobs SET status = %s WHERE id = %s", (status, job_id))
     con.commit()
     con.close()
 
 
-def grab_next_job(path: str | Path = "relay.db") -> dict[str, Any] | None:
-    con = get_connection(path)
+def grab_next_job(url: str | None = None) -> dict[str, Any] | None:
+    con = get_connection(url)
     row = con.execute(
         "UPDATE jobs SET status = 'running', attempts = attempts + 1 WHERE id = "
-        "(SELECT id FROM jobs WHERE status = 'queued' AND run_after <= ? ORDER BY rowid LIMIT 1)"
+        "(SELECT id FROM jobs WHERE status = 'queued' AND run_after <= %s ORDER BY seq LIMIT 1 FOR UPDATE SKIP LOCKED)"
         "RETURNING id, status, payload, attempts",
         (time.time(),),
     ).fetchone()
@@ -104,10 +109,10 @@ def grab_next_job(path: str | Path = "relay.db") -> dict[str, Any] | None:
     }
 
 
-def retry_job(job_id: str, run_after: float, path: str | Path = "relay.db") -> None:
-    con = get_connection(path)
+def retry_job(job_id: str, run_after: float, url: str | None = None) -> None:
+    con = get_connection(url)
     con.execute(
-        "UPDATE jobs SET status = 'queued', run_after = ? WHERE id = ?",
+        "UPDATE jobs SET status = 'queued', run_after = %s WHERE id = %s",
         (run_after, job_id),
     )
     con.commit()
