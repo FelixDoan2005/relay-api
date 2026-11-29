@@ -1,4 +1,5 @@
 # Relay
+[![CI](https://github.com/FelixDoan2005/relay-api/actions/workflows/ci.yml/badge.svg)](https://github.com/FelixDoan2005/relay-api/actions/workflows/ci.yml)
 
 A background job processing REST API built with FastAPI and PostgreSQL.
 
