@@ -103,3 +103,34 @@ def test_missing_api_key_returns_401(client) -> None:
     del client.headers["X-API-Key"]
     response = client.get("/v1/jobs")
     assert response.status_code == 401
+
+
+def test_blank_api_key_returns_401(client, monkeypatch) -> None:
+    monkeypatch.setenv("API_KEY", "")
+    response = client.get("/v1/jobs", headers={"X-API-key": ""})
+    assert response.status_code == 401
+
+
+def test_unset_api_key_returns_401(client, monkeypatch) -> None:
+    monkeypatch.delenv("API_KEY")
+    response = client.get("/v1/jobs")
+    assert response.status_code == 401
+
+
+def test_rejected_request_creates_no_job(client) -> None:
+    response = client.post(
+        "/v1/jobs",
+        json={"payload": {"test": 1}},
+        headers={"X-API-Key": "wrong-key"},
+    )
+    assert response.status_code == 401
+    assert client.get("/v1/jobs").json() == []
+
+
+anonymous = TestClient(app)  # no header
+
+
+def test_get_job_without_key_returns_401(client) -> None:
+    job = client.post("/v1/jobs", json={"payload": {"test": 1}}).json()
+    response = anonymous.get(f"/v1/jobs/{job['id']}")
+    assert response.status_code == 401
