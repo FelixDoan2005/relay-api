@@ -6,4 +6,4 @@ check:
 	python -m pytest
 
 run:
-	python -m uvicorn app.main:app --reload
+	python -m uvicorn app.main:app --reload --env-file .env
